@@ -1,0 +1,54 @@
+{
+  "summary": "Regression-tested the PHP/MySQL public site, shipping/customs APIs, admin authentication/security, CRUD-backed settings, and desktop/mobile UI. 17/19 pytest cases passed; both requested calculator UI flows and admin navigation passed. Two validation/security expectations failed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "/api/customs.php",
+        "issue": "Invalid condition values are accepted with HTTP 200 and treated as used vehicles instead of returning 400; condition is lowercased but never allow-list validated. Reproduced with condition=invalid.",
+        "priority": "HIGH"
+      },
+      {
+        "endpoint": "admin authentication storage",
+        "issue": "Stored PHP bcrypt hash starts with $2y$, while the supplied auth playbook explicitly requires $2b$. password_verify works, but the requested format check fails.",
+        "priority": "HIGH"
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/php-site/tests/test_php_site.py",
+    "/app/test_reports/pytest/php_site_results.xml"
+  ],
+  "action_items": [
+    "Validate condition against ['yeni', 'islenmis'] in api/customs.php and return a clear HTTP 400 JSON error for unsupported values.",
+    "Reconcile the required $2b$ bcrypt-prefix policy with PHP password_hash output ($2y$), and add/update the admin provisioning/seed path accordingly.",
+    "Add an idempotent seed_admin/update routine if that playbook requirement is in scope; current install.php only creates an admin on first install and exits when one exists.",
+    "Decide the API credentialed-CORS policy: current Access-Control-Allow-Origin: * is suitable for public non-credentialed calculator APIs, but does not meet the optional explicit-origin credentialed-CORS playbook expectation."
+  ],
+  "critical_code_review_comments": [
+    "api/customs.php validates fuel but not condition, so arbitrary condition text silently selects the used-duty branch.",
+    "install.php embeds default admin credentials via config.php and has no idempotent update path for an existing admin password; it only stops once any admin exists.",
+    "Admin location update/delete handlers trust posted numeric IDs and do not scope mutations by posted auction; authorization is admin-only, but tighter query scoping would reduce accidental cross-tab mutation risk.",
+    "The requested credentials file was empty and /app/auth_testing.md was absent; credentials were taken from the explicit review request, not guessed."
+  ],
+  "updated_files": [
+    "/app/php-site/tests/test_php_site.py",
+    "/app/test_reports/pytest/php_site_results.xml",
+    "/app/test_reports/iteration_1.json"
+  ],
+  "success_rate": {
+    "backend": "89% (17/19 pytest cases)",
+    "frontend": "100% of executed UI flows"
+  },
+  "seed_data_creation": "No persistent seed data created. Dallas (TX) price was changed by +1 and restored to 1813; ocean_fee was changed to 300 and restored to 294; synthetic lockout attempts were deleted after testing.",
+  "should_call_test_agent_after_fix": true,
+  "should_main_agent_self_test": false,
+  "test_credentials": "Admin credentials came from the review request because /app/memory/test_credentials.md contained no credentials.",
+  "context_for_next_testing_agent": "Public APIs and UI calculator flows pass expected values; admin login, httpOnly cookie, CSRF rejection, five-attempt lockout, redirects, tabs/search, persisted location and settings changes/restoration, installer protection, and mobile overflow checks passed. Re-run the two failing pytest cases after fixes.",
+  "rca_of_the_issue": "Failure 1: api/customs.php reads and lowercases condition but omits an in_array validation; its ternary comparisons make every unknown condition follow the used-vehicle rates. Failure 2: PHP PASSWORD_BCRYPT emits the PHP-compatible $2y$ identifier, while the supplied playbook requires literal $2b$; the implementation has no normalization or alternative provisioning path."
+}
