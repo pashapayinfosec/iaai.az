@@ -26,6 +26,9 @@ if ($fuel !== 'elektrik' && $engine <= 0) {
 if (!in_array($fuel, ['benzin', 'dizel', 'hibrid', 'elektrik'], true)) {
     json_response(['error' => 'fuel: benzin, dizel, hibrid və ya elektrik'], 400);
 }
+if (!in_array($condition, ['yeni', 'islenmis'], true)) {
+    json_response(['error' => 'condition: yeni və ya islenmis'], 400);
+}
 
 $usdRate = (float)setting('usd_rate', 1.7);
 $vatPercent = (float)setting('vat_percent', 18);
